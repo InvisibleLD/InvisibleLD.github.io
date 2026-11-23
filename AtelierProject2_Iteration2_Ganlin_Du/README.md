@@ -63,3 +63,17 @@ This is a conceptual form and construction study. Thermal, structural and vehicl
 - `AtelierProject2_Iteration2_Ganlin_Du.code-workspace`: open this file in VS Code.
 
 Temporary downloads, transfer helpers, logs, inspection scripts and intermediate screenshots are excluded from this package.
+
+## Updated construction and mobile preview
+
+Construction opens with five separated layers. Select any layer to isolate it, then choose ALL LAYERS to restore the assembly. There is no explosion slider.
+
+SOLAR demonstrates the solar thermal collector, closed transfer loop, clean-water heat exchanger and coffee brewer. RAINWATER demonstrates collection, first-flush diversion, filtering, non-potable storage, irrigation and filtered drainage reuse. Use RUN CYCLE, NEXT STEP, RESET or a named step to inspect the flow between components. These are explanatory process simulations, not measured device controls.
+
+The winter envelope uses the complete original dome scaled to its enclosure dimensions. The tent and vehicle use tessellated panels split at the same roof and side bends as their end walls. Panel faces and seams render in two batches per envelope. They inherit the supplied panel material and the green, blue and teal palette.
+
+The mobile layout reserves a canvas region between the controls. Layer descriptions stay in the controls. Buttons have larger touch targets, and touch devices render at a capped pixel ratio and use a smaller transmission buffer for glass. Physical-device rendering still needs confirmation on the target phone.
+
+For a phone preview, run npm run dev and use the Phone preview address printed in the terminal, on the same Wi-Fi as the computer. Do not enter 127.0.0.1 on the phone: that address refers to the phone itself. The server binds to the local network by default; set HOST=127.0.0.1 to restrict it to this computer. Device motion may require HTTPS; touch dragging works without motion permission.
+
+Run npm test to check rectangular surface coverage, and npm run build to syntax-check all JavaScript modules and produce dist. The previews folder contains earlier reference screenshots, not a verification of this update.

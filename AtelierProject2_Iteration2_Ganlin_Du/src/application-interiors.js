@@ -6,11 +6,6 @@ export function buildApplicationInterior(group, type, sourceLivingRoom) {
   if(!sourceLivingRoom)return;
   const model=sourceLivingRoom.clone(true);
   model.visible=true;
-  model.traverse(object=>{
-    if(!object.isMesh)return;
-    object.geometry=object.geometry.clone();
-    object.material=Array.isArray(object.material)?object.material.map(m=>m.clone()):object.material.clone();
-  });
   const bounds=new THREE.Box3().setFromObject(model);
   const size=bounds.getSize(new THREE.Vector3());
   if(Math.min(size.x,size.y,size.z)<=0)return;

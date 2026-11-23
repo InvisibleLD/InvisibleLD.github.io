@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {execFileSync} = require('node:child_process');
 const root = path.resolve(__dirname, '..');
-for (const file of ['src/main.js','src/adaptive-system.js','src/panel-materials.js','src/application-interiors.js','src/scene-sizing.js']) {
+for (const file of fs.readdirSync(path.join(root,'src')).filter(name=>name.endsWith('.js')).map(name=>'src/'+name)) {
   const filename=path.join(root,file);
   execFileSync(process.execPath, ['--check',filename]);
   if(/[\u3400-\u9fff]/.test(fs.readFileSync(filename,'utf8'))) throw new Error('Non-English source text found: '+file);

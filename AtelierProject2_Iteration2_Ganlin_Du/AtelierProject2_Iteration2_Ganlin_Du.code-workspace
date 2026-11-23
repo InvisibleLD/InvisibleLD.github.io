@@ -7,6 +7,7 @@
   "settings": {
     "files.exclude": {
       "**/dist": true
-    }
+    },
+    "task.allowAutomaticTasks": "on"
   }
 }

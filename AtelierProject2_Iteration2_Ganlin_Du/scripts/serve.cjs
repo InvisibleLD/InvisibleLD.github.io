@@ -16,4 +16,6 @@ http.createServer((req,res) => {
     res.writeHead(200, {'Content-Type':types[path.extname(filename)] || 'application/octet-stream','Cache-Control':'no-store'});
     res.end(bytes);
   });
-}).listen(port, '127.0.0.1', () => console.log(`ADAPT preview: http://127.0.0.1:${port}`));
+}).listen(port, process.env.HOST || '0.0.0.0', () => console.log(`ADAPT preview: http://127.0.0.1:${port}`));
+
+for (const entries of Object.values(require('node:os').networkInterfaces())) for (const entry of entries || []) if (entry.family === 'IPv4' && !entry.internal) console.log(`Phone preview (same Wi-Fi): http://${entry.address}:${port}`);

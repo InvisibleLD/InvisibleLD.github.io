@@ -9,9 +9,11 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 
 const $=id=>document.getElementById(id);
 const canvas=$('world');
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
+const compactDevice=matchMedia('(pointer: coarse)').matches;
+const renderer=new THREE.WebGLRenderer({canvas,antialias:!compactDevice,alpha:false});
+renderer.transmissionResolutionScale=compactDevice?.5:1;
 renderer.localClippingEnabled=true;
-renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(innerWidth,innerHeight); renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.toneMapping=THREE.AgXToneMapping;
+renderer.setPixelRatio(Math.min(devicePixelRatio,compactDevice?1.25:2)); renderer.setSize(innerWidth,innerHeight); renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.toneMapping=THREE.AgXToneMapping;
 const scene=new THREE.Scene(); scene.background=new THREE.Color('#07121d');scene.fog=new THREE.FogExp2('#07121d',0.006);
 // Neutral studio reflections reveal the Blender glass and metal without recoloring them.
 const pmrem=new THREE.PMREMGenerator(renderer);
@@ -124,36 +126,45 @@ const adaptive=createAdaptiveSystem({scene,domeRoot,environment,getLivingRoom:()
 const targets={home:{p:[11,6,16],t:[0,1.7,0]},interior:{p:[0,1.75,.2],t:[0,1.75,-3]},structure:{p:[5.3,4.2,8],t:[0,2.3,0]},applications:{p:[12,7.5,16],t:[0,2,0]}};
 function applicationCamera(mode,isClose,interiorBounds){
   const s=SCENE_SIZING[mode];
-  const center=isClose&&interiorBounds?new THREE.Vector3(...interiorBounds.center):new THREE.Vector3(0,s.floorY+s.height*.42,0);
-  if(isClose)center.y=Math.max(center.y,s.floorY+s.height*.3);
-  const size=isClose&&interiorBounds?new THREE.Vector3(...interiorBounds.size):new THREE.Vector3(s.halfWidth*2,s.height,s.halfDepth*2);
+  const exterior=new THREE.Box3(
+    new THREE.Vector3(-s.halfWidth-.4,-.2,-s.halfDepth-.4),
+    new THREE.Vector3(s.halfWidth+.4,s.floorY+s.height+.2,s.halfDepth+.4)
+  );
+  const bounds=isClose&&interiorBounds?new THREE.Box3().setFromCenterAndSize(
+    new THREE.Vector3(...interiorBounds.center),new THREE.Vector3(...interiorBounds.size)
+  ):exterior;
+  const center=bounds.getCenter(new THREE.Vector3());
   const direction=new THREE.Vector3(.62,isClose?.48:.66,.86).normalize();
-  const vertical=Math.tan(THREE.MathUtils.degToRad(camera.fov)/2);
-  const region=innerWidth<700?.88:isClose?.52:.42;
-  const horizontal=vertical*camera.aspect*region;
-  const screenWidth=size.x*.81+size.z*.59;
-  const screenHeight=size.y*.9+Math.max(size.x,size.z)*.27;
-  const distance=Math.max(screenWidth/(2*horizontal),screenHeight/(2*vertical*(innerWidth<700?.46:.72)),isClose?s.height/(2*vertical*.62):0)*(isClose?1.04:1.18);
+  const right=new THREE.Vector3(0,1,0).cross(direction).normalize();
+  const up=new THREE.Vector3().crossVectors(direction,right);
+  const vertical=Math.tan(THREE.MathUtils.degToRad(camera.fov)/2)*.88;
+  const horizontal=vertical*camera.aspect;
+  let distance=isClose?4:7;
+  for(const x of [bounds.min.x,bounds.max.x]){
+    for(const y of [bounds.min.y,bounds.max.y]){
+      for(const z of [bounds.min.z,bounds.max.z]){
+        const point=new THREE.Vector3(x,y,z).sub(center);
+        const extent=Math.max(Math.abs(point.dot(right))/horizontal,Math.abs(point.dot(up))/vertical);
+        distance=Math.max(distance,extent+point.dot(direction));
+      }
+    }
+  }
   targets.applications={p:center.clone().addScaledVector(direction,distance).toArray(),t:center.toArray()};
-  if(view==='applications')moveCamera('applications',1000);
+  if(view==='applications')moveCamera('applications',800);
 }
-function moveCamera(key,duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:1450){const t=targets[key];transition={start:performance.now(),duration,fromP:camera.position.clone(),toP:new THREE.Vector3(...t.p),fromT:orbit.target.clone(),toT:new THREE.Vector3(...t.t)};orbit.enabled=false}
+function moveCamera(key,duration=1450){if(matchMedia('(prefers-reduced-motion: reduce)').matches)duration=0;const t=targets[key];transition={start:performance.now(),duration,fromP:camera.position.clone(),toP:new THREE.Vector3(...t.p),fromT:orbit.target.clone(),toT:new THREE.Vector3(...t.t)};orbit.enabled=false}
 function toast(message){$('toast').textContent=message;$('toast').style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').style.display='none',3500)}
-const descriptions={interior:['01 / INTERIOR','INSIDE THE DOME','Look around with your phone or drag. Change the activity mode.'],structure:['02 / TECHNOLOGY','MODULAR SYSTEM','One hexagonal module. Five working layers. Drag to orbit, separate the layers and inspect each part.'],applications:['03 / APPLICATIONS','ONE SYSTEM. MANY FORMS.','Change the environment. Watch the same modular skin reconfigure into a habitat, tent or mobile cabin.']};
+const descriptions={interior:['01 / INTERIOR','INSIDE THE DOME','Look around with your phone or drag. Change the activity mode.'],structure:['02 / TECHNOLOGY','MODULAR SYSTEM','One hexagonal module. Five working layers. Choose a layer to inspect it, or select a function to follow its cycle.'],applications:['03 / APPLICATIONS','ONE SYSTEM. MANY FORMS.','Change the environment. Watch the same modular skin reconfigure into a habitat, tent or mobile cabin.']};
 const actions={interior:['LIVING','GARDEN','FITNESS','EXHIBITION'],structure:['SOLAR','SKYLIGHT','VENTILATION','INSULATION','RAINWATER','SHADING'],applications:['ROOFTOP','WINTER','PARK','HIGHWAY']};
-function setView(next){view=next;adaptive.setView(next);if(next==='applications')makeEnvironment(adaptive.mode());else makeEnvironment(next==='structure'?'TECHNOLOGY':'ROOFTOP');document.body.classList.toggle('exploring',next!=='home');$('hud').hidden=next==='home';$('home').hidden=next==='home';$('panel').hidden=true;gyroBase=null;const t=descriptions[next];if(t){$('view-index').textContent=t[0];$('view-title').textContent=t[1];$('view-desc').textContent=t[2];$('modes').replaceChildren();for(const action of actions[next]){const b=document.createElement('button');b.textContent=action;b.onclick=()=>selectAction(action,b);$('modes').appendChild(b)}if(next==='interior')$('modes').firstChild?.classList.add('active');if(next==='applications')for(const b of $('modes').children)b.classList.toggle('active',b.textContent===adaptive.mode())}moveCamera(next);$('hint').textContent=next==='interior'?'DRAG TO LOOK · ENABLE MOTION ON MOBILE':next==='structure'?'SELECT A LAYER · DRAG TO ORBIT':'DRAG TO ORBIT · PINCH TO ZOOM · ENABLE MOTION';}
-function selectAction(action,button){button.parentElement.querySelectorAll('button').forEach(b=>b.classList.remove('active'));button.classList.add('active');if(view==='interior'){makeInterior(action);toast(`Interior mode: ${action}. Transition animation placeholder.`)}else if(view==='applications'){makeEnvironment(action);adaptive.context(action);toast(`Reconfiguring: ${action}`)}else{adaptive.selectFunction(action);showPanel(action)}}
-const panelInfo={SOLAR:'Photovoltaic panels may help generate electricity when sufficient sunlight is available.',SKYLIGHT:'Transparent panels introduce daylight into the interior.',VENTILATION:'Ventilation panels help regulate airflow and indoor air quality.',INSULATION:'Insulated panels reduce heat exchange between indoor and outdoor conditions.',RAINWATER:'Collection surfaces could direct rainwater into storage and treatment systems.',SHADING:'Adjustable shading can help manage direct sunlight and solar heat gain.'};
-function showPanel(name){$('panel-title').textContent=name;$('panel-desc').textContent=panelInfo[name];$('panel').hidden=false}
-$('panel-close').onclick=()=>$('panel').hidden=true;
+function setView(next){view=next;adaptive.setView(next);if(next==='applications')makeEnvironment(adaptive.mode());else makeEnvironment(next==='structure'?'TECHNOLOGY':'ROOFTOP');document.body.classList.toggle('exploring',next!=='home');$('hud').hidden=next==='home';$('home').hidden=next==='home';gyroBase=null;const t=descriptions[next];if(t){$('view-index').textContent=t[0];$('view-title').textContent=t[1];$('view-desc').textContent=t[2];$('modes').replaceChildren();for(const action of actions[next]){const b=document.createElement('button');b.textContent=action;b.onclick=()=>selectAction(action,b);$('modes').appendChild(b)}if(next==='interior')$('modes').firstChild?.classList.add('active');if(next==='applications')for(const b of $('modes').children)b.classList.toggle('active',b.textContent===adaptive.mode())}moveCamera(next);$('hint').textContent=next==='interior'?'DRAG TO LOOK · ENABLE MOTION ON MOBILE':next==='structure'?'SELECT A LAYER · DRAG TO ORBIT':'DRAG TO ORBIT · PINCH TO ZOOM · ENABLE MOTION';}
+function selectAction(action,button){button.parentElement.querySelectorAll('button').forEach(b=>b.classList.remove('active'));button.classList.add('active');if(view==='interior'){makeInterior(action);toast(`Interior mode: ${action}. Transition animation placeholder.`)}else if(view==='applications'){makeEnvironment(action);adaptive.context(action)}else{adaptive.selectFunction(action)}}
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));$('home').onclick=()=>{setView('home');window.scrollTo(0,0)};$('brand').onclick=()=>{setView('home');window.scrollTo(0,0)};
 canvas.addEventListener('pointerdown',e=>{if(view!=='interior'||transition)return;dragging=true;lastPointer=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointermove',e=>{if(!dragging||view!=='interior'||transition||!lastPointer)return;interiorYaw-=(e.clientX-lastPointer[0])*.004;interiorPitch=THREE.MathUtils.clamp(interiorPitch-(e.clientY-lastPointer[1])*.004,-1.2,1.2);lastPointer=[e.clientX,e.clientY]});canvas.addEventListener('pointerup',()=>{dragging=false;lastPointer=null});canvas.addEventListener('pointercancel',()=>{dragging=false;lastPointer=null});
 $('gyro').onclick=async()=>{if(gyroEnabled){gyroEnabled=false;gyroBase=null;$('gyro').textContent='ENABLE MOTION';toast('Motion control disabled');return}if(typeof DeviceOrientationEvent==='undefined'){toast('Device orientation is not available in this browser');return}try{if(typeof DeviceOrientationEvent.requestPermission==='function'){const permission=await DeviceOrientationEvent.requestPermission();if(permission!=='granted'){toast('Motion permission was not granted');return}}gyroEnabled=true;gyroBase=null;$('gyro').textContent='MOTION ON';toast('Motion enabled. Rotate the phone to look around.')}catch(e){toast('Motion permission failed: '+e.message)}};
 window.addEventListener('deviceorientation',e=>{if(e.alpha===null||e.beta===null||e.gamma===null)return;deviceAngles={alpha:e.alpha,beta:e.beta,gamma:e.gamma};});
 function gyroRotation(){if(!gyroEnabled||!deviceAngles)return null;const {alpha,beta,gamma}=deviceAngles;const orient=screen.orientation?.angle??window.orientation??0;const euler=new THREE.Euler(THREE.MathUtils.degToRad(beta),THREE.MathUtils.degToRad(alpha),-THREE.MathUtils.degToRad(gamma),'YXZ');const q=new THREE.Quaternion().setFromEuler(euler);q.multiply(new THREE.Quaternion(-Math.sqrt(.5),0,0,Math.sqrt(.5)));q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),-THREE.MathUtils.degToRad(orient)));if(!gyroBase){gyroBase=q.clone().invert()}return gyroBase.clone().multiply(q)}
-function updateCamera(now){if(transition){const u=Math.min(1,(now-transition.start)/transition.duration);const k=u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2;camera.position.lerpVectors(transition.fromP,transition.toP,k);orbit.target.lerpVectors(transition.fromT,transition.toT,k);camera.lookAt(orbit.target);if(u>=1){transition=null;gyroBase=null;if(view==='applications'||view==='structure'){orbit.enabled=true;orbit.target.copy(new THREE.Vector3(...targets[view].t));orbit.minDistance=view==='structure'?4:adaptive.closeView()?2:7;orbit.maxDistance=view==='structure'?16:100}else orbit.enabled=false;if(view==='interior'){interiorYaw=0;interiorPitch=0}}return}if(view==='home'){orbit.enabled=false;camera.lookAt(0,1.7,0);return}if(view==='interior'){const base=new THREE.Quaternion().setFromEuler(new THREE.Euler(interiorPitch,interiorYaw,0,'YXZ'));const g=gyroRotation();if(g)base.multiply(g);camera.quaternion.copy(base)}else{orbit.update();if(view==='applications'&&gyroEnabled&&deviceAngles){const g=gyroRotation();if(g){const e=new THREE.Euler().setFromQuaternion(g,'YXZ');const desired=THREE.MathUtils.clamp(e.y,-.6,.6);const delta=desired-gyroOrbitOffset;camera.position.sub(orbit.target).applyAxisAngle(new THREE.Vector3(0,1,0),delta*.12).add(orbit.target);gyroOrbitOffset+=delta*.12;camera.lookAt(orbit.target)}}}}
+function updateCamera(now){if(transition){const u=transition.duration?Math.min(1,(now-transition.start)/transition.duration):1;const k=u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2;camera.position.lerpVectors(transition.fromP,transition.toP,k);orbit.target.lerpVectors(transition.fromT,transition.toT,k);camera.lookAt(orbit.target);if(u>=1){transition=null;gyroBase=null;if(view==='applications'||view==='structure'){orbit.enabled=true;orbit.target.copy(new THREE.Vector3(...targets[view].t));orbit.minDistance=view==='structure'?4:adaptive.closeView()?2:7;orbit.maxDistance=view==='structure'?60:120}else orbit.enabled=false;if(view==='interior'){interiorYaw=0;interiorPitch=0}}return}if(view==='home'){orbit.enabled=false;camera.lookAt(0,1.7,0);return}if(view==='interior'){const base=new THREE.Quaternion().setFromEuler(new THREE.Euler(interiorPitch,interiorYaw,0,'YXZ'));const g=gyroRotation();if(g)base.multiply(g);camera.quaternion.copy(base)}else{orbit.update();if(view==='applications'&&gyroEnabled&&deviceAngles){const g=gyroRotation();if(g){const e=new THREE.Euler().setFromQuaternion(g,'YXZ');const desired=THREE.MathUtils.clamp(e.y,-.6,.6);const delta=desired-gyroOrbitOffset;camera.position.sub(orbit.target).applyAxisAngle(new THREE.Vector3(0,1,0),delta*.12).add(orbit.target);gyroOrbitOffset+=delta*.12;camera.lookAt(orbit.target)}}}}
 function render(now){requestAnimationFrame(render);adaptive.tick(now);updateCamera(now);if(view==='home'&&!transition){const scroll=Math.min(1,scrollY/Math.max(1,innerHeight));camera.position.set(11+scroll*3,6+scroll*2,16+scroll*4);camera.lookAt(0,1.7,0)}renderer.render(scene,camera)}requestAnimationFrame(render);
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);if(view==='applications')adaptive.refitView()});
 
 
 
@@ -245,3 +256,32 @@ loadLivingRoom();
 
 
 window.ADAPT_DEBUG={scene,camera,domeRoot,setView,loadDomeGLB,adaptive};
+
+// Keep the canvas between controls instead of drawing the model underneath them.
+let layoutFrame=0,stageKey='';
+function scheduleStage(){cancelAnimationFrame(layoutFrame);layoutFrame=requestAnimationFrame(layoutStage)}
+function layoutStage(){
+  const mobile=innerWidth<=700,landscape=innerHeight<540&&innerWidth>innerHeight;
+  const hud=$('hud').getBoundingClientRect(),controls=$('adaptive-controls').getBoundingClientRect();
+  let left=0,top=0,width=innerWidth,height=innerHeight;
+  if(view!=='home'){
+    if(mobile&&!landscape){top=Math.ceil(hud.bottom)+6;height=Math.max(1,($('adaptive-controls').hidden?innerHeight-32:controls.top)-top-6)}
+    else {left=Math.ceil(hud.right)+8;top=Math.ceil(document.querySelector('header').getBoundingClientRect().bottom)+4;width=Math.max(1,($('adaptive-controls').hidden?innerWidth-8:controls.left)-left-8);height=Math.max(1,innerHeight-top-34)}
+  }
+  const key=[view,view==='structure'&&adaptive.isolated(),left,top,width,height].join(',');if(key===stageKey)return;stageKey=key;
+  Object.assign(canvas.style,{inset:'auto',left:left+'px',top:top+'px',width:width+'px',height:height+'px'});
+  Object.assign($('cycle-flow').style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'});
+  renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();
+  if(view==='applications')adaptive.refitView();
+  if(view==='structure'){
+    const target=new THREE.Vector3(0,2.3,0),direction=new THREE.Vector3(-.52,.16,1).normalize();
+    const distance=Math.max(5,(adaptive.isolated()?2.25:5.0)/(Math.tan(THREE.MathUtils.degToRad(camera.fov)/2)*Math.min(1,camera.aspect)));
+    targets.structure.p=target.clone().addScaledVector(direction,distance).toArray();moveCamera('structure',300);
+  }
+}
+const stageObserver=new ResizeObserver(scheduleStage);stageObserver.observe($('hud'));stageObserver.observe($('adaptive-controls'));
+new MutationObserver(scheduleStage).observe(document.body,{attributes:true,attributeFilter:['class','data-application-view','data-layer-view']});
+addEventListener('resize',scheduleStage);window.visualViewport?.addEventListener('resize',scheduleStage);scheduleStage();
+canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();toast('Graphics paused. Waiting for the browser to restore the model.')});
+
+canvas.addEventListener('webglcontextrestored',()=>{stageKey='';scheduleStage();toast('3D view restored.');});
