@@ -1,27 +1,23 @@
+import { createServiceScenes } from './service-scenes.js';
+import { buildVehicleExterior } from './vehicle-exterior.js';
 import { createServiceCycles } from './service-cycles.js';
 import { applyPanelPalette } from './panel-materials.js';
-import { buildApplicationInterior } from './application-interiors.js';
 import { buildSurfacePanels } from './surface-panels.js';
 import { SCENE_SIZING } from './scene-sizing.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // Application envelopes use complete source geometry or conforming surface tessellations.
-export function createAdaptiveSystem({scene, domeRoot, environment, onApplicationView, getLivingRoom}) {
+export function createAdaptiveSystem({scene, domeRoot, onApplicationView}) {
   const root = new THREE.Group(); scene.add(root); root.visible = false;
   const habitat = new THREE.Group(); root.add(habitat);
   const originalHabitat = new THREE.Group(); habitat.add(originalHabitat);
-  let fullDomeLoaded=false, closeView=false,originalPanelMaterial=null;
-  const furnishings=new THREE.Group();habitat.add(furnishings);furnishings.visible=false;
-  const cutawayPlane=new THREE.Plane(new THREE.Vector3(-.6,0,-.8),0);
+  let fullDomeLoaded=false,originalPanelMaterial=null;
   const detail = new THREE.Group(); root.add(detail);
+  const serviceStage=new THREE.Group(); root.add(serviceStage);
+  const serviceScenes=createServiceScenes(serviceStage);
   const fittings = new THREE.Group(); habitat.add(fittings);
   const surfacePanels=new THREE.Group();habitat.add(surfacePanels);
-  window.addEventListener('adapt-living-ready',()=>{
-    furnishings.clear();
-    buildApplicationInterior(furnishings,mode,getLivingRoom?.());
-    if(view==='applications')onApplicationView?.(mode,closeView,furnishings.userData.interiorBounds);
-  });
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -43,34 +39,24 @@ export function createAdaptiveSystem({scene, domeRoot, environment, onApplicatio
   function fit(type){
     disposeGroup(fittings);
     const s=SCENE_SIZING[type],w=s.halfWidth,d=s.halfDepth,h=s.height;
-    const dark=mat(0x152d35),warm=mat(0xd2bb8a),light=mat(0x9be4df,{emissive:0x72d6cc,emissiveIntensity:.5});
+    const dark=mat(0x152d35),warm=mat(0xd2bb8a);
     if(type==='HIGHWAY'){
-      // The conforming shell replaces the intersecting rectangular liner.
-      mesh(new THREE.BoxGeometry(w*2+.2,.28,d*2+.4),dark,0,s.floorY-.2,0);
-      mesh(new THREE.BoxGeometry(w*1.9,.08,d*1.92),mat(0xa99573),0,s.floorY-.05,0);
-      for(const x of [-w-.12,w+.12])for(const z of [-d*.68,d*.68]){
-        const tire=mesh(new THREE.CylinderGeometry(.9,.9,.45,24),mat(0x111b22),x,.9,z);tire.rotation.z=Math.PI/2;
-        const hub=mesh(new THREE.CylinderGeometry(.4,.4,.48,20),mat(0xaac8cb),x,.9,z);hub.rotation.z=Math.PI/2;
-      }
-      const wind=mesh(new THREE.BoxGeometry(w*1.55,h*.44,.12),mat(0x224d61,{roughness:.12}),0,s.floorY+h*.57,d+.06);
-      wind.userData.cutaway=true;
-      for(const x of [-w*.68,w*.68])mesh(new THREE.BoxGeometry(.55,.2,.12),light,x,s.floorY+.38,d+.18);
-      mesh(new THREE.BoxGeometry(w*1.9,.45,.3),dark,0,s.floorY-.05,d+.2);
+      buildVehicleExterior(mesh,s);
     }else if(type==='PARK'){
       mesh(new THREE.BoxGeometry(w*2+.4,.18,d*2+.4),warm,0,.02,0);
       const entrance=new THREE.Shape();entrance.moveTo(-w*.52,.15);entrance.lineTo(0,h*.75);entrance.lineTo(w*.52,.15);entrance.closePath();
-      mesh(new THREE.ShapeGeometry(entrance),mat(0x183c3c,{side:THREE.DoubleSide}),0,0,d+.02).userData.cutaway=true;
+      mesh(new THREE.ShapeGeometry(entrance),mat(0x183c3c,{side:THREE.DoubleSide}),0,0,d+.02);
       const ridge=mesh(new THREE.CylinderGeometry(.055,.055,d*2+.3,8),dark,0,h+.15,0);ridge.rotation.x=Math.PI/2;
     }else{
       if(type==='WINTER'){
         const insulation=mesh(new THREE.SphereGeometry(w*.87,48,24,0,Math.PI*2,0,Math.PI/2),mat(0x798980),0,0,0);
         insulation.scale.y=h/w;
-        insulation.userData.cutaway=true;
+
       }
       mesh(new THREE.CylinderGeometry(w+.05,w+.05,.25,80),dark,0,-.04,0);
       mesh(new THREE.CylinderGeometry(w*.97,w*.97,.06,80),mat(0xa99b86),0,.08,0);
-      mesh(new THREE.BoxGeometry(1.25,2.4,.2),mat(0x23414b),0,1.25,d*.94).userData.cutaway=true;
-      mesh(new THREE.BoxGeometry(.9,1.35,.22),mat(0xe8c689,{emissive:0x9d6b24,emissiveIntensity:.5}),0,1.55,d*.94+.12).userData.cutaway=true;
+      mesh(new THREE.BoxGeometry(1.25,2.4,.2),mat(0x23414b),0,1.25,d*.94);
+      mesh(new THREE.BoxGeometry(.9,1.35,.22),mat(0xe8c689,{emissive:0x9d6b24,emissiveIntensity:.5}),0,1.55,d*.94+.12);
     }
   }
   function setMode(type){
@@ -78,8 +64,6 @@ export function createAdaptiveSystem({scene, domeRoot, environment, onApplicatio
     disposeGroup(surfacePanels);
     buildSurfacePanels(surfacePanels,type,originalPanelMaterial);
     fit(type);
-    furnishings.clear();
-    buildApplicationInterior(furnishings,type,getLivingRoom?.());
   }
   setMode('ROOFTOP');
 
@@ -113,30 +97,21 @@ export function createAdaptiveSystem({scene, domeRoot, environment, onApplicatio
     g.scale.setScalar(1.8);layers.push(g);
   }
   const controls=document.createElement('section');controls.id='adaptive-controls';controls.hidden=true;
-  controls.innerHTML=`<div class="control-heading"><span id="adaptive-label">CONSTRUCTION</span><span class="live-dot">LIVE MODEL</span></div><div id="layer-controls"><button id="show-all-layers" class="thermal-toggle" aria-pressed="true">ALL LAYERS</button><div id="layer-inspection"><div class="layer-list">${specs.map((s,i)=>`<button data-layer="${i}" aria-pressed="false"><i style="background:#${s.color.toString(16)}"></i><span>${s.label}</span><small>${s.name}</small></button>`).join('')}</div><p id="layer-description" hidden aria-live="polite"></p><button id="thermal-toggle" class="thermal-toggle" aria-pressed="false">WINTER RESPONSE</button></div></div><div id="context-controls"><div id="application-views" class="source-view-toggle"><button class="active" aria-pressed="true">01 / EXTERIOR</button><button aria-pressed="false">02 / INTERIOR</button></div><p id="application-view-status">Wide view. Interior objects are hidden.</p><div id="form-name"></div><p id="form-description"></p><div class="form-tags" id="form-tags"></div><button id="inspect-envelope" class="thermal-toggle">INSPECT ENVELOPE</button></div><p class="concept-note">CONCEPT PROTOTYPE. Thermal performance is not engineering-validated.</p>`;
+  controls.innerHTML=`<div class="control-heading"><span id="adaptive-label">CONSTRUCTION</span><span class="live-dot">LIVE MODEL</span></div><div id="layer-controls"><button id="show-all-layers" class="thermal-toggle" aria-pressed="true">ALL LAYERS</button><div id="layer-inspection"><div class="layer-list">${specs.map((s,i)=>`<button data-layer="${i}" aria-pressed="false"><i style="background:#${s.color.toString(16)}"></i><span>${s.label}</span><small>${s.name}</small></button>`).join('')}</div><p id="layer-description" hidden aria-live="polite"></p><button id="thermal-toggle" class="thermal-toggle" aria-pressed="false">WINTER RESPONSE</button></div></div><div id="context-controls"><div id="form-name"></div><p id="form-description"></p><div class="form-tags" id="form-tags"></div><button id="inspect-envelope" class="thermal-toggle">INSPECT ENVELOPE</button></div><p class="concept-note">CONCEPT PROTOTYPE. Thermal performance is not engineering-validated.</p>`;
   document.body.appendChild(controls);
-  const cycles=createServiceCycles(controls.querySelector("#layer-controls"));
+  const cycles=createServiceCycles(controls.querySelector("#layer-controls"),serviceScenes.show);
   const layerInspection=controls.querySelector('#layer-inspection');
   const layerDescription=controls.querySelector('#layer-description');
   const allLayers=controls.querySelector('#show-all-layers');
-  const viewButtons=[...controls.querySelectorAll('#application-views button')];
-  function setApplicationView(isClose){
-    closeView=isClose;
-    document.body.dataset.applicationView=isClose?'interior':'exterior';
-    viewButtons.forEach((button,i)=>{button.classList.toggle('active',!!i===isClose);button.setAttribute('aria-pressed',String(!!i===isClose))});
-    controls.querySelector('#application-view-status').textContent=isClose?'Close view. The front envelope opens to reveal the interior.':'Wide view. Interior objects are hidden.';
-    onApplicationView?.(mode,isClose,furnishings.userData.interiorBounds);
-  }
-  viewButtons.forEach((button,i)=>button.onclick=()=>setApplicationView(!!i));
   const formInfo={
-    ROOFTOP:['COMMUNITY DOME','A shared rooftop habitat with a furnished living space behind green, blue and teal glass.',['SHARED SPACE','GLASS ENVELOPE','METAL FRAME']],
-    WINTER:['THERMAL POD','An enclosed winter shell with insulated lining. The close view reveals the same LIVING furniture and layout used in Experience.',['ENCLOSED FORM','INSULATED LINING','SHARED LIVING INTERIOR']],
-    PARK:['PARK SHELTER','A compact A-frame shelter. Its close view reveals the same LIVING furniture and layout, fitted to the shelter.',['A-FRAME','COMPACT SHELTER','SHARED LIVING INTERIOR']],
-    HIGHWAY:['MOBILE HABITAT','A four-wheel cabin. Its close view reveals the same LIVING furniture and layout, fitted to the cabin.',['MOBILE CABIN','FOUR WHEELS','SHARED LIVING INTERIOR']]
+    ROOFTOP:['COMMUNITY DOME','A shared rooftop habitat with a green, blue and teal glass envelope.',['SHARED SPACE','GLASS ENVELOPE','METAL FRAME']],
+    WINTER:['THERMAL POD','An enclosed winter shell with insulated lining.',['ENCLOSED FORM','INSULATED LINING']],
+    PARK:['PARK SHELTER','An A-frame shelter with a continuous tiled roof, ridge and weather-protected entrance.',['A-FRAME','TILED ENVELOPE']],
+    HIGHWAY:['MOBILE HABITAT','A mobile habitat with a separate driving cab, sloped windshield and four wheels. The modular shell wraps the rear living compartment.',['DRIVING CAB','MODULAR REAR SHELL']]
   };
   function selectLayer(index,service=null){
     selected=index;
-    document.body.dataset.layerView=service??(index<0?'all':'isolated');
+    document.body.dataset.layerView=service??String(index);
     allLayers.setAttribute('aria-pressed',String(index<0));
     layerInspection.hidden=!!service;
     layerDescription.hidden=index<0;
@@ -150,7 +125,7 @@ export function createAdaptiveSystem({scene, domeRoot, environment, onApplicatio
     controls.scrollTop=0;
   }
   function selectFunction(name){
-    selectLayer({SOLAR:0,SKYLIGHT:3,VENTILATION:1,INSULATION:2,RAINWATER:0,SHADING:0}[name],name);
+    selectLayer(0,name);
   }
   controls.querySelectorAll('[data-layer]').forEach(button=>button.onclick=()=>selectLayer(+button.dataset.layer));
   allLayers.onclick=()=>selectLayer(-1);
@@ -159,7 +134,8 @@ export function createAdaptiveSystem({scene, domeRoot, environment, onApplicatio
   controls.querySelector('#inspect-envelope').onclick=()=>document.querySelector('[data-view="structure"]').click();
   function context(type){
     setMode(type);
-    setApplicationView(false);
+    document.body.dataset.applicationView='exterior';
+    onApplicationView?.(mode);
     document.getElementById('form-name').textContent=formInfo[type][0];document.getElementById('form-description').textContent=formInfo[type][1];document.getElementById('form-tags').replaceChildren(...formInfo[type][2].map(t=>{const el=document.createElement('span');el.textContent=t;return el}));
     response=type==='WINTER'?1:0;syncThermalButton();
   }
@@ -174,24 +150,45 @@ export function createAdaptiveSystem({scene, domeRoot, environment, onApplicatio
     if(next==='structure'){selectLayer(-1);syncThermalButton();}
     if(next==='applications')context(mode);
   }
+  function layerOffset(index){return selected<0?2-index:0;}
+  function layerBounds(){
+    const bounds=new THREE.Box3();
+    detail.updateWorldMatrix(true,false);
+    layers.forEach((layer,i)=>{
+      if(selected>=0&&selected!==i)return;
+      const offset=layerOffset(i);
+      const position=new THREE.Vector3(offset*1.24,0,offset*1.05);
+      const scale=layer.scale.clone();
+      const rotation=new THREE.Quaternion();
+      if(i===0){
+        scale.z=2.6;
+        rotation.setFromAxisAngle(new THREE.Vector3(0,1,0),-.26);
+      }
+      const layerMatrix=new THREE.Matrix4().compose(position,rotation,scale).premultiply(detail.matrixWorld);
+      layer.traverse(object=>{
+        if(!object.geometry)return;
+        object.geometry.computeBoundingBox();
+        object.updateMatrix();
+        bounds.union(object.geometry.boundingBox.clone().applyMatrix4(layerMatrix.clone().multiply(object.matrix)));
+      });
+    });
+    return bounds;
+  }
   function tick(now){
     const dt=Math.min(.05,(now-lastTime)/1000||.016);lastTime=now;
     if(!active)return;
     cycles.tick(now);
-    detail.visible=view==='structure'&&!cycles.hasFlow();
+    serviceScenes.tick(now);
+    detail.visible=view==='structure'&&!serviceScenes.isActive();
     if(view==='applications'){
       const showOriginal=(mode==='ROOFTOP'||mode==='WINTER')&&fullDomeLoaded;
       const sizing=SCENE_SIZING[mode];originalHabitat.scale.set(sizing.halfWidth/5,sizing.height/4.9,sizing.halfDepth/5);
       surfacePanels.visible=!showOriginal;
-      surfacePanels.traverse(o=>{if(o.material&&o.material.userData.cutaway!==closeView){o.material.clippingPlanes=closeView?[cutawayPlane]:null;o.material.userData.cutaway=closeView;o.material.needsUpdate=true}});
       originalHabitat.visible=showOriginal;
-      furnishings.visible=closeView;
-      originalHabitat.traverse(o=>{if(o.isMesh){for(const m of Array.isArray(o.material)?o.material:[o.material]){if(m.userData.cutaway!==closeView){m.clippingPlanes=closeView?[cutawayPlane]:null;m.userData.cutaway=closeView;m.needsUpdate=true}}}});
-      fittings.traverse(o=>{if(o.userData.cutaway)o.visible=!closeView});
     }else{
       layers.forEach((layer,i)=>{
         layer.visible=selected<0||selected===i;
-        const offset=selected<0?2-i:0;
+        const offset=layerOffset(i);
         layer.position.z=reducedMotion.matches?offset*1.05:THREE.MathUtils.damp(layer.position.z,offset*1.05,8,dt);
         layer.position.x=reducedMotion.matches?offset*1.24:THREE.MathUtils.damp(layer.position.x,offset*1.24,8,dt);
         layer.traverse(m=>{if(m.userData.selectionOutline)m.visible=selected===i});
@@ -237,6 +234,7 @@ export function createAdaptiveSystem({scene, domeRoot, environment, onApplicatio
     originalPanelMaterial=paneMaterial;
     disposeGroup(surfacePanels);buildSurfacePanels(surfacePanels,mode,originalPanelMaterial);
     sourceLoaded=true;
+    window.dispatchEvent(new Event('adapt-module-ready'));
     controls.querySelector('.live-dot').textContent='BLENDER SOURCE';
   }
   loadSourceModule().catch(error=>{console.error('Source module could not load:',error);controls.querySelector('.live-dot').textContent='CONCEPT FALLBACK'});
@@ -249,5 +247,5 @@ export function createAdaptiveSystem({scene, domeRoot, environment, onApplicatio
     model.position.set(-center.x,-normalized.min.y,-center.z);
     originalHabitat.add(model);fullDomeLoaded=true;
   }).catch(error=>console.error('Original complete dome could not load:',error));
-  return {setView,context,tick,selectFunction,root,detail,isolated:()=>selected>=0,mode:()=>mode,sourceLoaded:()=>sourceLoaded,closeView:()=>closeView,refitView:()=>onApplicationView?.(mode,closeView,furnishings.userData.interiorBounds)};
+  return {setView,context,tick,selectFunction,root,detail,layerBounds,serviceBounds:serviceScenes.bounds,mode:()=>mode,sourceLoaded:()=>sourceLoaded,refitView:()=>onApplicationView?.(mode)};
 }
