@@ -75,3 +75,113 @@ body.exploring #hud{top:max(75px,calc(env(safe-area-inset-top) + 57px))}
 }
 
 @media(max-width:700px){footer{padding:0 14px}}
+
+
+
+/*1.10 version*/
+/* Interior activity information */
+
+#interior-info {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(150, 210, 220, 0.3);
+}
+
+#interior-info[hidden] {
+  display: none;
+}
+
+#interior-title {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #e3f2f8;
+  margin: 0 0 12px;
+}
+
+#interior-description {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #adc5ce;
+  margin: 0;
+}
+
+#hud {
+  max-height: 85vh;
+  overflow-y: auto;
+}
+
+
+/* 1.11 version */
+/* 1.12 version - Compact homepage layout */
+
+#hero {
+  min-height: auto;
+  height: auto;
+  padding-top: 120px;
+  padding-bottom: 40px;
+}
+
+#info {
+  min-height: auto;
+  height: auto;
+  padding-top: 40px;
+  padding-bottom: 80px;
+}
+
+.scrollcue {
+  display: none;
+}
+
+@media (max-width: 700px) {
+
+  #hero {
+    min-height: auto;
+    height: auto;
+    padding: 100px 20px 25px;
+  }
+
+  #info {
+    min-height: auto;
+    height: auto;
+    padding: 25px 20px 80px;
+  }
+
+}
+body[data-layer-view] #modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+body[data-layer-view] #modes button { text-align: left; }
+#technology-info p {
+  margin: 12px 0 0;
+  color: #d3e4e9;
+  font-size: 14px;
+  line-height: 1.45;
+}
+#technology-info label {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  color: #d3e4e9;
+  font-size: 14px;
+}
+#technology-info select {
+  color: #e0faff;
+  background: #15333e;
+  border: 1px solid #568b97;
+  padding: 8px;
+  border-radius: 0;
+  font: inherit;
+}
+body[data-layer-view] #show-all-layers { margin: 0; }
+@media (max-width: 700px) and (orientation: portrait) {
+  body[data-layer-view] #modes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  body[data-layer-view] #adaptive-controls .control-heading { display: none; }
+  #technology-info p { font-size: 13px; margin-top: 7px; }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  body[data-layer-view] #modes { grid-template-columns: 1fr; }
+}
